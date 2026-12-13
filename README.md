@@ -82,3 +82,10 @@ v1.3 re-test, 13 Dec 2026: `node --check` pass; jsdom 12/12 pass — page loads,
 Suggested price if listed on Gumroad: US$19. Suggested GitHub repo (private, after approval): `Xgo-Abuse-IP-Checker`.
 
 Not published to GitHub, Google Drive or Gumroad. Not merged with any other app.
+
+---
+© 2026 Joel Garland / Xgo — All rights reserved. Do not copy, redistribute or use commercially without permission.
+
+## Contribute
+
+Want to help add to this project? See [CONTRIBUTING.md](CONTRIBUTING.md). Contributions are welcome via pull request and are licensed to Joel Garland / Xgo — see CONTRIBUTING.md for details.
