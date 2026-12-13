@@ -14,7 +14,7 @@ header h1{margin:0;font-size:22px}
 header h1 span{color:var(--accent)}
 header p{margin:2px 0 0;color:var(--muted);font-size:13px}
 .badge{display:inline-block;background:var(--orange);color:#111;padding:3px 8px;border-radius:20px;font-size:12px;font-weight:700}
-button{cursor:pointer}
+button{cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent} .card{content-visibility:auto;contain-intrinsic-size:auto 220px}
 .theme-btn{background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:8px 12px}
 main{max-width:960px;margin:0 auto;padding:20px}
 .card{background:var(--surface);border:1px solid var(--border);border-radius:18px;padding:18px;margin-bottom:18px;box-shadow:0 8px 24px rgba(0,0,0,.22)}
@@ -122,7 +122,7 @@ pre{background:var(--surface2);padding:12px;border-radius:8px;overflow:auto;font
     <p class="muted">Tap a row to check it.</p>
     <table><thead><tr><th>IP</th><th>Location</th><th>Owner</th><th>Reports</th><th>Score</th></tr></thead><tbody id="knownBody"></tbody></table>
   </section>
-  <p class="muted" style="text-align:center">Xgo Abuse IP Checker v1.2 — demo only, no live abuse database, no real reports sent.</p>
+  <p class="muted" style="text-align:center">Xgo Abuse IP Checker v1.3 — demo only, no live abuse database, no real reports sent.</p>
 </main>
 <script>
 var DATASET = [
@@ -144,18 +144,24 @@ var FEED = [
  {ip:"193.46.255.86",cat:"Brute-force",date:"2026-12-08"},
  {ip:"162.216.149.95",cat:"Spam",date:"2026-12-06"}
 ];
-function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+const ESCMAP={"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"};
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){return ESCMAP[c];});}
 function $(id){return document.getElementById(id);}
+// Perf v1.3: lookup index built once (was a linear scan with toLowerCase() per entry, per check) + cached refs
+const LOOKUP=new Map();
+DATASET.forEach(function(e){LOOKUP.set(e.ip.toLowerCase(),e);LOOKUP.set(e.domain.toLowerCase(),e);LOOKUP.set(e.asn.toLowerCase(),e);});
+const checkInputEl=$('checkInput'),checkHintEl=$('checkHint'),resultCardEl=$('resultCard'),knownBodyEl=$('knownBody'),feedListEl=$('feedList'),feedSummaryEl=$('feedSummary');
+// Perf v1.3: user reports cached in memory (was JSON.parse(localStorage) on every feed render)
+var savedReports=[]; try{savedReports=JSON.parse(localStorage.getItem("xgo_abuse_reports")||"[]");}catch(err){savedReports=[];}
 function todayLocal(){var d=new Date();var m=String(d.getMonth()+1).padStart(2,"0");var day=String(d.getDate()).padStart(2,"0");return d.getFullYear()+"-"+m+"-"+day;}
 function scoreLabel(s){if(s>=75)return"High";if(s>=40)return"Medium";return"Low";}
 function scorePlain(s){if(s>=75)return"This IP has been reported many times in this demo. Treat it as untrusted in this demo — in real life, check a real abuse database before acting.";if(s>=40)return"Some demo reports exist. Be cautious in this demo.";return"No demo reports. In this demo that means clean — in real life, no match here does not mean an IP is safe.";}
 function scoreColor(s){return s>=75?"var(--red)":s>=40?"var(--orange)":"var(--green)";}
 function findEntry(q){
   q=(q||"").trim().toLowerCase(); if(!q)return null;
-  for(var i=0;i<DATASET.length;i++){var e=DATASET[i];
-    if(e.ip.toLowerCase()===q||e.domain.toLowerCase()===q||e.asn.toLowerCase()===q)return e;
-    if(q.indexOf("/")>-1&&e.ip.indexOf(q.split("/")[0].split(".").slice(0,3).join("."))===0)return e;
-  }
+  var e=LOOKUP.get(q); if(e)return e;
+  if(q.indexOf("/")>-1){var pre=q.split("/")[0].split(".").slice(0,3).join(".");
+    for(var i=0;i<DATASET.length;i++){if(DATASET[i].ip.indexOf(pre)===0)return DATASET[i];}}
   return null;
 }
 function showResult(e){
@@ -177,30 +183,34 @@ function showResult(e){
   if($("resultCard").scrollIntoView)$("resultCard").scrollIntoView();
 }
 function checkQuery(){
-  var q=$("checkInput").value.trim();
-  if(!q){$("checkHint").textContent="Type an IP, domain, subnet or ASN first.";return;}
+  var q=checkInputEl.value.trim();
+  if(!q){checkHintEl.textContent="Type an IP, domain, subnet or ASN first.";return;}
   var e=findEntry(q);
-  if(!e){$("checkHint").textContent="No match in the demo dataset for “"+q+"” — that does not mean it is safe or unsafe in real life.";logDemo("Demo check: no match for \u201c"+q+"\u201d (simulated).");$("resultCard").classList.add("hidden");return;}
-  $("checkHint").textContent="Found in the demo dataset."; logDemo("Demo check: "+e.ip+" \u2014 "+scoreLabel(e.score)+" risk, score "+e.score+" (simulated).");
+  if(!e){checkHintEl.textContent="No match in the demo dataset for “"+q+"” — that does not mean it is safe or unsafe in real life.";logDemo("Demo check: no match for \u201c"+q+"\u201d (simulated).");resultCardEl.classList.add("hidden");return;}
+  checkHintEl.textContent="Found in the demo dataset."; logDemo("Demo check: "+e.ip+" \u2014 "+scoreLabel(e.score)+" risk, score "+e.score+" (simulated).");
   showResult(e);
 }
 function renderKnown(){
-  $("knownBody").innerHTML=DATASET.map(function(e){return "<tr data-ip='"+esc(e.ip)+"'><td>"+esc(e.ip)+"</td><td>"+esc(e.city)+"</td><td>"+esc(e.owner)+"</td><td>"+e.reports+"</td><td>"+e.score+"</td></tr>";}).join("");
-  var rows=document.querySelectorAll("#knownBody tr");
-  rows.forEach(function(r){r.addEventListener("click",function(){var e=findEntry(r.getAttribute("data-ip"));if(e)showResult(e);});});
+  // Perf v1.3: one innerHTML build; rows handled by a single delegated listener, bound once (was 10 listeners re-bound on every report)
+  var h=""; for(var i=0;i<DATASET.length;i++){var e=DATASET[i];
+    h+="<tr data-ip='"+esc(e.ip)+"'><td>"+esc(e.ip)+"</td><td>"+esc(e.city)+"</td><td>"+esc(e.owner)+"</td><td>"+e.reports+"</td><td>"+e.score+"</td></tr>";}
+  knownBodyEl.innerHTML=h;
 }
+knownBodyEl.addEventListener("click",function(ev){var r=ev.target.closest("tr[data-ip]"); if(!r)return; var e=findEntry(r.getAttribute("data-ip")); if(e)showResult(e);});
 function renderFeed(){
-  var extra=[]; try{extra=JSON.parse(localStorage.getItem("xgo_abuse_reports")||"[]");}catch(err){extra=[];}
-  var all=extra.concat(FEED);
+  // Perf v1.3: uses the in-memory savedReports (no localStorage parse); single pass, no sort — top category tracked inline
+  var all=savedReports.concat(FEED);
   var shown=all.slice(0,10);
   // v1.1 summary count on the recent-reports feed
-  var cats={}; shown.forEach(function(f){cats[f.cat]=(cats[f.cat]||0)+1;});
-  var top=Object.keys(cats).sort(function(a,b){return cats[b]-cats[a];})[0];
-  $("feedSummary").textContent="Showing "+shown.length+" recent reports · "+extra.length+" added by you in this browser · "+FEED.length+" seeded demo entries"+(top?" · Most common: "+top+" ("+cats[top]+")":"");
-  $("feedList").innerHTML=shown.map(function(f){return "<li><strong>"+esc(f.ip)+"</strong> — "+esc(f.cat)+" · "+esc(f.date)+"</li>";}).join("");
+  var cats={}; var top="",tv=-1; var h="";
+  for(var i=0;i<shown.length;i++){var f=shown[i]; cats[f.cat]=(cats[f.cat]||0)+1;
+    if(cats[f.cat]>tv){tv=cats[f.cat];top=f.cat;}
+    h+="<li><strong>"+esc(f.ip)+"</strong> — "+esc(f.cat)+" · "+esc(f.date)+"</li>";}
+  feedSummaryEl.textContent="Showing "+shown.length+" recent reports · "+savedReports.length+" added by you in this browser · "+FEED.length+" seeded demo entries"+(top?" · Most common: "+top+" ("+cats[top]+")":"");
+  feedListEl.innerHTML=h;
 }
 $("checkBtn").addEventListener("click",checkQuery);
-$("checkInput").addEventListener("keydown",function(ev){if(ev.key==="Enter")checkQuery();});
+checkInputEl.addEventListener("keydown",function(ev){if(ev.key==="Enter")checkQuery();});
 document.querySelectorAll(".tab").forEach(function(b){b.addEventListener("click",function(){
   document.querySelectorAll(".tab").forEach(function(x){x.classList.remove("active");});
   b.classList.add("active");
@@ -221,15 +231,14 @@ $("reportForm").addEventListener("submit",function(ev){
   var entry=findEntry(ip);
   var today=todayLocal();
   if(entry){entry.reports+=1;entry.score=Math.min(100,entry.score+5);if(entry.cats.indexOf(cat)<0)entry.cats.push(cat);entry.last=today;if(entry.first==="—")entry.first=today;entry.history.unshift({date:today,cat:cat,comment:comment||"Demo report"});}
-  var saved=[]; try{saved=JSON.parse(localStorage.getItem("xgo_abuse_reports")||"[]");}catch(err){saved=[];}
-  saved.unshift({ip:ip,cat:cat,date:today});
-  try{localStorage.setItem("xgo_abuse_reports",JSON.stringify(saved.slice(0,20)));}catch(err){}
+  savedReports.unshift({ip:ip,cat:cat,date:today}); savedReports=savedReports.slice(0,20);
+  try{localStorage.setItem("xgo_abuse_reports",JSON.stringify(savedReports));}catch(err){}
   renderFeed(); renderKnown();
   $("reportMsg").textContent="Demo report saved in your browser only — nothing was sent anywhere. Thanks for trying the demo."; logDemo("Demo report saved for "+ip+" \u2014 "+cat+" (simulated, browser only).");
   $("reportForm").reset();
 });
 var __logEl=document.getElementById('demoLog');
-function logDemo(msg){if(!__logEl)return;var li=document.createElement('li');var t=new Date();function p2(n){return String(n).padStart(2,'0');}li.innerHTML='<time>'+p2(t.getHours())+':'+p2(t.getMinutes())+':'+p2(t.getSeconds())+'</time><span>'+msg+'</span>';__logEl.prepend(li);while(__logEl.children.length>8)__logEl.lastChild.remove();}
+function logDemo(msg){if(!__logEl)return;var li=document.createElement('li');var t=new Date();function p2(n){return String(n).padStart(2,'0');}var tm=document.createElement('time');tm.textContent=p2(t.getHours())+':'+p2(t.getMinutes())+':'+p2(t.getSeconds());var sp=document.createElement('span');sp.textContent=msg;li.append(tm,sp);__logEl.prepend(li);while(__logEl.children.length>8)__logEl.lastChild.remove();} // Perf v1.3: textContent, no innerHTML parse
 document.getElementById('clearLogBtn').addEventListener('click',function(){__logEl.innerHTML='';logDemo('Demo log cleared \u2014 simulated entries only.');});
 logDemo('Demo log started \u2014 simulated entries only.');
 logDemo('Demo checker ready \u2014 10 demo IPs, no live database.');
