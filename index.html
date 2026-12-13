@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Xgo Abuse IP Checker — Demo</title>
+<style>
+:root{--bg:#0d1117;--surface:#161b22;--surface2:#1f2630;--text:#e6edf3;--muted:#8b949e;--border:#30363d;--accent:#00e5ff;--green:#3fb950;--orange:#d29922;--red:#f85149;--blue:#58a6ff}
+html[data-theme="light"]{--bg:#f6f8fa;--surface:#ffffff;--surface2:#eef1f4;--text:#1f2328;--muted:#656d76;--border:#d0d7de;--accent:#0969da;--green:#1a7f37;--orange:#9a6700;--red:#cf222e;--blue:#0969da}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--text)}
+header{padding:18px 20px;border-bottom:1px solid var(--border);display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+header h1{margin:0;font-size:22px}
+header h1 span{color:var(--accent)}
+header p{margin:2px 0 0;color:var(--muted);font-size:13px}
+.badge{display:inline-block;background:var(--orange);color:#111;padding:3px 8px;border-radius:20px;font-size:12px;font-weight:700}
+button{cursor:pointer}
+.theme-btn{background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:8px 12px}
+main{max-width:960px;margin:0 auto;padding:20px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:18px;margin-bottom:18px}
+h2{margin:0 0 10px;font-size:18px}
+.muted{color:var(--muted);font-size:13px}
+.checkbar{display:flex;gap:8px;flex-wrap:wrap}
+.checkbar input{flex:1;min-width:220px;padding:12px;border-radius:8px;border:1px solid var(--border);background:var(--surface2);color:var(--text);font-size:16px}
+.checkbar button,.primary{background:var(--accent);color:#001018;border:0;border-radius:8px;padding:12px 20px;font-weight:700;font-size:16px}
+.score-wrap{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.score{font-size:44px;font-weight:800;line-height:1}
+.score-bar{flex:1;min-width:180px;height:14px;background:var(--surface2);border-radius:7px;overflow:hidden}
+.score-fill{height:100%;background:var(--green)}
+.chip{display:inline-block;background:var(--surface2);border:1px solid var(--border);border-radius:20px;padding:4px 10px;margin:2px;font-size:13px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:8px;border-bottom:1px solid var(--border)}
+tr[data-ip]{cursor:pointer}
+form label{display:block;margin:10px 0 4px;font-weight:600}
+form input,form select,form textarea{width:100%;padding:10px;border-radius:8px;border:1px solid var(--border);background:var(--surface2);color:var(--text)}
+.feed{list-style:none;padding:0;margin:0}
+.feed li{padding:10px 0;border-bottom:1px solid var(--border);font-size:14px}
+pre{background:var(--surface2);padding:12px;border-radius:8px;overflow:auto;font-size:13px}
+.tabs{display:flex;gap:8px;margin-bottom:12px}
+.tabs button{background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:8px 14px}
+.tabs button.active{background:var(--accent);color:#001018;border-color:var(--accent);font-weight:700}
+.hidden{display:none}
+.note{background:var(--surface2);border-left:4px solid var(--orange);padding:10px;border-radius:6px;font-size:13px}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1><span>Xgo</span> Abuse IP Checker</h1>
+    <p>Making the internet safer, one IP at a time — demo edition</p>
+  </div>
+  <div>
+    <span class="badge">DEMO DATA ONLY</span>
+    <button class="theme-btn" id="themeBtn" type="button">☀️ Light mode</button>
+  </div>
+</header>
+<main>
+  <p class="note"><strong>Demo data only — no live abuse database, no real reports sent.</strong> Every IP, score, report and feed entry on this page is invented example data stored in this file / your browser only. Do not block, report or act on any entry in real life.</p>
+
+  <section class="card">
+    <h2>Check an IP Address, Domain, Subnet or ASN</h2>
+    <p class="muted">e.g. 45.33.32.156, 203.0.113.45, example-bad.test, 203.0.113.0/24, or AS63949</p>
+    <div class="checkbar">
+      <input id="checkInput" type="text" placeholder="45.33.32.156" aria-label="IP, domain, subnet or ASN to check">
+      <button id="checkBtn" type="button">Check</button>
+    </div>
+    <p class="muted" id="checkHint">Try a clean one: 45.33.32.156 — or a bad one: 203.0.113.45</p>
+  </section>
+
+  <section class="card hidden" id="resultCard">
+    <h2 id="resultTitle">Result</h2>
+    <div class="score-wrap">
+      <div><div class="score" id="scoreNum">0</div><div class="muted">Abuse confidence score / 100</div></div>
+      <div class="score-bar"><div class="score-fill" id="scoreFill" style="width:0%"></div></div>
+      <div><strong id="scoreLabel">Low</strong><div class="muted" id="scorePlain"></div></div>
+    </div>
+    <p id="resultMeta"></p>
+    <p><strong>Categories:</strong> <span id="resultCats"></span></p>
+    <p><strong>Reports:</strong> <span id="resultReports"></span> &nbsp; <strong>First seen:</strong> <span id="resultFirst"></span> &nbsp; <strong>Last seen:</strong> <span id="resultLast"></span></p>
+    <div class="tabs">
+      <button type="button" class="tab active" data-tab="history">Report history</button>
+      <button type="button" class="tab" data-tab="api">Demo API</button>
+    </div>
+    <div id="tab-history">
+      <table><thead><tr><th>Date</th><th>Category</th><th>Comment</th></tr></thead><tbody id="historyBody"></tbody></table>
+    </div>
+    <div id="tab-api" class="hidden">
+      <p class="muted">Example only — there is no real API, no API key, and no live lookup.</p>
+      <pre id="apiExample"></pre>
+      <button type="button" class="theme-btn" id="copyApiBtn">Copy example JSON</button>
+      <span class="muted" id="copyNote"></span>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Report an abusive IP</h2>
+    <p class="muted">Saved in your browser only (localStorage). Nothing is sent anywhere — demo only.</p>
+    <form id="reportForm">
+      <label for="repIp">IP address</label>
+      <input id="repIp" required placeholder="203.0.113.45">
+      <label for="repCat">Category</label>
+      <select id="repCat"><option>Hacking</option><option>Spam</option><option>Brute-force</option><option>Phishing</option><option>Malware</option><option>Other</option></select>
+      <label for="repComment">What happened? (optional)</label>
+      <textarea id="repComment" rows="2" placeholder="e.g. Repeated login attempts"></textarea>
+      <p><button class="primary" type="submit">Submit demo report</button></p>
+    </form>
+    <p class="muted" id="reportMsg"></p>
+  </section>
+
+  <section class="card">
+    <h2>Recent reports</h2>
+    <p class="muted" id="feedSummary"></p>
+    <ul class="feed" id="feedList"></ul>
+  </section>
+
+  <section class="card">
+    <h2>Known IPs in this demo</h2>
+    <p class="muted">Tap a row to check it.</p>
+    <table><thead><tr><th>IP</th><th>Location</th><th>Owner</th><th>Reports</th><th>Score</th></tr></thead><tbody id="knownBody"></tbody></table>
+  </section>
+  <p class="muted" style="text-align:center">Xgo Abuse IP Checker v1.1 — demo only, no live abuse database, no real reports sent.</p>
+</main>
+<script>
+var DATASET = [
+ {ip:"45.33.32.156",domain:"demo-linodecontent.com",asn:"AS63949",city:"Fremont, United States",owner:"Linode LLC",score:0,reports:0,first:"—",last:"—",cats:[],history:[]},
+ {ip:"203.0.113.45",domain:"example-bad.test",asn:"AS64496",city:"Unknown",owner:"Example Bad Host",score:92,reports:47,first:"2026-09-02",last:"2026-12-12",cats:["Hacking","Phishing","Brute-force"],history:[{date:"2026-12-12",cat:"Phishing",comment:"Fake login page reported"},{date:"2026-12-10",cat:"Brute-force",comment:"SSH login attempts"},{date:"2026-11-28",cat:"Hacking",comment:"Port scanning"}]},
+ {ip:"185.220.101.5",domain:"bad-relay.test",asn:"AS9009",city:"Amsterdam, Netherlands",owner:"Demo Relay Ltd",score:88,reports:38,first:"2026-08-14",last:"2026-12-11",cats:["Hacking","Spam"],history:[{date:"2026-12-11",cat:"Hacking",comment:"Exploit attempts"},{date:"2026-12-05",cat:"Spam",comment:"Bulk spam sending"}]},
+ {ip:"91.231.89.150",domain:"brute-host.test",asn:"AS64497",city:"Berlin, Germany",owner:"Demo Host GmbH",score:81,reports:29,first:"2026-10-01",last:"2026-12-09",cats:["Brute-force"],history:[{date:"2026-12-09",cat:"Brute-force",comment:"RDP login attempts"}]},
+ {ip:"193.46.255.86",domain:"scan-net.test",asn:"AS64498",city:"Paris, France",owner:"Demo Scan SARL",score:85,reports:33,first:"2026-09-20",last:"2026-12-08",cats:["Brute-force","Hacking"],history:[{date:"2026-12-08",cat:"Brute-force",comment:"Password spraying"}]},
+ {ip:"162.216.149.95",domain:"spam-mail.test",asn:"AS64499",city:"Toronto, Canada",owner:"Demo Mail Inc",score:74,reports:24,first:"2026-10-19",last:"2026-12-06",cats:["Spam"],history:[{date:"2026-12-06",cat:"Spam",comment:"Unsolicited bulk email"}]},
+ {ip:"150.129.150.186",domain:"hack-box.test",asn:"AS64500",city:"Sydney, Australia",owner:"Demo Box Pty Ltd",score:65,reports:18,first:"2026-11-02",last:"2026-12-04",cats:["Hacking"],history:[{date:"2026-12-04",cat:"Hacking",comment:"Web shell upload attempt"}]},
+ {ip:"101.36.97.172",domain:"junk-send.test",asn:"AS64501",city:"Singapore",owner:"Demo Send Pte",score:54,reports:12,first:"2026-11-15",last:"2026-12-02",cats:["Spam"],history:[{date:"2026-12-02",cat:"Spam",comment:"Spam relay"}]},
+ {ip:"8.8.8.8",domain:"dns.google",asn:"AS15169",city:"Mountain View, United States",owner:"Google LLC",score:0,reports:0,first:"—",last:"—",cats:[],history:[]},
+ {ip:"1.1.1.1",domain:"one.one.one.one",asn:"AS13335",city:"San Francisco, United States",owner:"Cloudflare Inc",score:0,reports:0,first:"—",last:"—",cats:[],history:[]}
+];
+var FEED = [
+ {ip:"203.0.113.45",cat:"Phishing",date:"2026-12-12"},
+ {ip:"185.220.101.5",cat:"Hacking",date:"2026-12-11"},
+ {ip:"91.231.89.150",cat:"Brute-force",date:"2026-12-09"},
+ {ip:"193.46.255.86",cat:"Brute-force",date:"2026-12-08"},
+ {ip:"162.216.149.95",cat:"Spam",date:"2026-12-06"}
+];
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+function $(id){return document.getElementById(id);}
+function todayLocal(){var d=new Date();var m=String(d.getMonth()+1).padStart(2,"0");var day=String(d.getDate()).padStart(2,"0");return d.getFullYear()+"-"+m+"-"+day;}
+function scoreLabel(s){if(s>=75)return"High";if(s>=40)return"Medium";return"Low";}
+function scorePlain(s){if(s>=75)return"This IP has been reported many times in this demo. Treat it as untrusted in this demo — in real life, check a real abuse database before acting.";if(s>=40)return"Some demo reports exist. Be cautious in this demo.";return"No demo reports. In this demo that means clean — in real life, no match here does not mean an IP is safe.";}
+function scoreColor(s){return s>=75?"var(--red)":s>=40?"var(--orange)":"var(--green)";}
+function findEntry(q){
+  q=(q||"").trim().toLowerCase(); if(!q)return null;
+  for(var i=0;i<DATASET.length;i++){var e=DATASET[i];
+    if(e.ip.toLowerCase()===q||e.domain.toLowerCase()===q||e.asn.toLowerCase()===q)return e;
+    if(q.indexOf("/")>-1&&e.ip.indexOf(q.split("/")[0].split(".").slice(0,3).join("."))===0)return e;
+  }
+  return null;
+}
+function showResult(e){
+  $("resultCard").classList.remove("hidden");
+  $("resultTitle").textContent="Result: "+e.ip;
+  $("scoreNum").textContent=e.score;
+  $("scoreNum").style.color=scoreColor(e.score);
+  $("scoreFill").style.width=e.score+"%";
+  $("scoreFill").style.background=scoreColor(e.score);
+  $("scoreLabel").textContent=scoreLabel(e.score)+" risk";
+  $("scorePlain").textContent=scorePlain(e.score);
+  $("resultMeta").innerHTML="<strong>"+esc(e.city)+"</strong> · "+esc(e.owner)+" · "+esc(e.asn)+" · "+esc(e.domain);
+  $("resultCats").innerHTML=e.cats.length?e.cats.map(function(c){return '<span class="chip">'+esc(c)+'</span>';}).join(""):"<span class='muted'>None in this demo</span>";
+  $("resultReports").textContent=e.reports;
+  $("resultFirst").textContent=e.first;
+  $("resultLast").textContent=e.last;
+  $("historyBody").innerHTML=e.history.length?e.history.map(function(h){return "<tr><td>"+esc(h.date)+"</td><td>"+esc(h.cat)+"</td><td>"+esc(h.comment)+"</td></tr>";}).join(""):"<tr><td colspan='3' class='muted'>No demo reports for this IP.</td></tr>";
+  $("apiExample").textContent="GET /api/v1/check?ip="+e.ip+"\n\n{\n  \"ip\": \""+e.ip+"\",\n  \"abuseConfidenceScore\": "+e.score+",\n  \"totalReports\": "+e.reports+",\n  \"country\": \""+e.city+"\",\n  \"isp\": \""+e.owner+"\",\n  \"demo\": true\n}";
+  if($("resultCard").scrollIntoView)$("resultCard").scrollIntoView();
+}
+function checkQuery(){
+  var q=$("checkInput").value.trim();
+  if(!q){$("checkHint").textContent="Type an IP, domain, subnet or ASN first.";return;}
+  var e=findEntry(q);
+  if(!e){$("checkHint").textContent="No match in the demo dataset for “"+q+"” — that does not mean it is safe or unsafe in real life.";$("resultCard").classList.add("hidden");return;}
+  $("checkHint").textContent="Found in the demo dataset.";
+  showResult(e);
+}
+function renderKnown(){
+  $("knownBody").innerHTML=DATASET.map(function(e){return "<tr data-ip='"+esc(e.ip)+"'><td>"+esc(e.ip)+"</td><td>"+esc(e.city)+"</td><td>"+esc(e.owner)+"</td><td>"+e.reports+"</td><td>"+e.score+"</td></tr>";}).join("");
+  var rows=document.querySelectorAll("#knownBody tr");
+  rows.forEach(function(r){r.addEventListener("click",function(){var e=findEntry(r.getAttribute("data-ip"));if(e)showResult(e);});});
+}
+function renderFeed(){
+  var extra=[]; try{extra=JSON.parse(localStorage.getItem("xgo_abuse_reports")||"[]");}catch(err){extra=[];}
+  var all=extra.concat(FEED);
+  var shown=all.slice(0,10);
+  // v1.1 summary count on the recent-reports feed
+  var cats={}; shown.forEach(function(f){cats[f.cat]=(cats[f.cat]||0)+1;});
+  var top=Object.keys(cats).sort(function(a,b){return cats[b]-cats[a];})[0];
+  $("feedSummary").textContent="Showing "+shown.length+" recent reports · "+extra.length+" added by you in this browser · "+FEED.length+" seeded demo entries"+(top?" · Most common: "+top+" ("+cats[top]+")":"");
+  $("feedList").innerHTML=shown.map(function(f){return "<li><strong>"+esc(f.ip)+"</strong> — "+esc(f.cat)+" · "+esc(f.date)+"</li>";}).join("");
+}
+$("checkBtn").addEventListener("click",checkQuery);
+$("checkInput").addEventListener("keydown",function(ev){if(ev.key==="Enter")checkQuery();});
+document.querySelectorAll(".tab").forEach(function(b){b.addEventListener("click",function(){
+  document.querySelectorAll(".tab").forEach(function(x){x.classList.remove("active");});
+  b.classList.add("active");
+  $("tab-history").classList.toggle("hidden",b.getAttribute("data-tab")!=="history");
+  $("tab-api").classList.toggle("hidden",b.getAttribute("data-tab")!=="api");
+});});
+$("copyApiBtn").addEventListener("click",function(){$("copyNote").textContent="Demo only — nothing was copied to a real service. (Copy uses the clipboard in a real browser.)";});
+$("themeBtn").addEventListener("click",function(){
+  var html=document.documentElement;
+  var light=html.getAttribute("data-theme")==="light";
+  html.setAttribute("data-theme",light?"dark":"light");
+  $("themeBtn").textContent=light?"☀️ Light mode":"🌙 Dark mode";
+});
+$("reportForm").addEventListener("submit",function(ev){
+  ev.preventDefault();
+  var ip=$("repIp").value.trim(); var cat=$("repCat").value; var comment=$("repComment").value.trim();
+  if(!ip){$("reportMsg").textContent="Enter an IP address first.";return;}
+  var entry=findEntry(ip);
+  var today=todayLocal();
+  if(entry){entry.reports+=1;entry.score=Math.min(100,entry.score+5);if(entry.cats.indexOf(cat)<0)entry.cats.push(cat);entry.last=today;if(entry.first==="—")entry.first=today;entry.history.unshift({date:today,cat:cat,comment:comment||"Demo report"});}
+  var saved=[]; try{saved=JSON.parse(localStorage.getItem("xgo_abuse_reports")||"[]");}catch(err){saved=[];}
+  saved.unshift({ip:ip,cat:cat,date:today});
+  try{localStorage.setItem("xgo_abuse_reports",JSON.stringify(saved.slice(0,20)));}catch(err){}
+  renderFeed(); renderKnown();
+  $("reportMsg").textContent="Demo report saved in your browser only — nothing was sent anywhere. Thanks for trying the demo.";
+  $("reportForm").reset();
+});
+renderKnown(); renderFeed();
+</script>
+</body>
+</html>
